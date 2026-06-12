@@ -1,0 +1,286 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IoT Dashboard — Fire Monitoring + Smart Parking</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #0a0e1a;
+  --card: #131929;
+  --border: rgba(255,255,255,0.08);
+  --text: #e8edf8;
+  --text2: #8b9ab8;
+  --accent: #3b82f6;
+  --green: #10d98a;
+  --red: #ef4444;
+  --orange: #f59e0b;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; min-height: 100vh; }
+body::before { content: ''; position: fixed; inset: 0; background-image: linear-gradient(rgba(59,130,246,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(59,130,246,0.04) 1px, transparent 1px); background-size: 40px 40px; pointer-events: none; z-index: 0; }
+.container { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 24px 20px 40px; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+.site-brand { display: flex; align-items: center; gap: 14px; }
+.logo-box { width: 52px; height: 52px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, var(--accent), var(--orange)); font-size: 24px; }
+.site-title h1 { font-family: 'Space Mono', monospace; font-size: clamp(18px, 3vw, 28px); letter-spacing: -0.5px; }
+.site-title p { font-size: 12px; color: var(--text2); letter-spacing: 1px; text-transform: uppercase; margin-top: 4px; }
+.nav-links { display: flex; gap: 10px; flex-wrap: wrap; }
+.nav-link { color: var(--text); text-decoration: none; font-family: 'Space Mono', monospace; font-size: 12px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; transition: all 0.2s; }
+.nav-link:hover { background: rgba(59,130,246,0.1); border-color: var(--accent); }
+.section { background: var(--card); border: 1px solid var(--border); border-radius: 22px; padding: 24px; margin-bottom: 24px; }
+.section-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.section-title h2 { font-family: 'Space Mono', monospace; letter-spacing: 1px; font-size: 16px; }
+.badge { display: inline-flex; align-items: center; gap: 8px; background: rgba(59,130,246,0.12); border-radius: 999px; padding: 8px 12px; font-size: 12px; color: var(--text2); }
+.grid { display: grid; gap: 20px; }
+.cards { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); display: grid; }
+.card { background: #0f1525; border: 1px solid var(--border); border-radius: 18px; padding: 22px; }
+.card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+.card-tag { font-size: 11px; font-family: 'Space Mono', monospace; letter-spacing: 1px; text-transform: uppercase; color: var(--text2); }
+.card-value { font-family: 'Space Mono', monospace; font-size: clamp(26px, 4vw, 40px); line-height: 1; font-weight: 700; }
+.card-label { color: var(--text2); font-size: 12px; margin-top: 8px; }
+.chart-box { background: #0f1525; border: 1px solid var(--border); border-radius: 18px; padding: 20px; }
+.canvas-wrap { position: relative; height: 260px; }
+.inline-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 860px) { .inline-grid { grid-template-columns: 1fr; } }
+.small-text { color: var(--text2); font-size: 12px; }
+.status-banner { background: rgba(16,217,138,0.08); border: 1px solid rgba(16,217,138,0.2); border-radius: 18px; padding: 18px 22px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.status-value { font-family: 'Space Mono', monospace; font-size: 18px; font-weight: 700; }
+.status-indicator { display: inline-flex; align-items: center; gap: 8px; }
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+  <div class="site-brand">
+    <div class="logo-box">🧠</div>
+    <div class="site-title">
+      <h1>IoT Dual Dashboard</h1>
+      <p>Fire Monitoring + Smart Parking</p>
+    </div>
+  </div>
+  <nav class="nav-links">
+    <a class="nav-link" href="#parking">Parking Dashboard</a>
+    <a class="nav-link" href="#fire">Fire Dashboard</a>
+  </nav>
+</header>
+
+<section id="parking" class="section">
+  <div class="section-title">
+    <div>
+      <h2>Smart Parking System</h2>
+      <div class="small-text">ThingSpeak parking occupancy metric</div>
+    </div>
+    <span class="badge">Parking Channel: 3401304</span>
+  </div>
+  <div class="status-banner" id="parking-status-banner">
+    <div class="status-indicator"><span id="parking-status-icon">⏳</span> <span id="parking-status-text">Fetching parking status...</span></div>
+    <div class="small-text">Refresh every 15s</div>
+  </div>
+  <div class="cards">
+    <div class="card">
+      <div class="card-top"><span class="card-tag">Total Slots</span><span class="card-value" id="parking-total">4</span></div>
+      <div class="card-label">Maximum capacity</div>
+    </div>
+    <div class="card">
+      <div class="card-top"><span class="card-tag">Occupied</span><span class="card-value red" id="parking-occupied">--</span></div>
+      <div class="card-label">Cars parked</div>
+    </div>
+    <div class="card">
+      <div class="card-top"><span class="card-tag">Available</span><span class="card-value green" id="parking-available">--</span></div>
+      <div class="card-label">Free slots</div>
+    </div>
+    <div class="card">
+      <div class="card-top"><span class="card-tag">Occupancy</span><span class="card-value blue" id="parking-percent">--</span></div>
+      <div class="card-label">Utilization</div>
+    </div>
+  </div>
+  <div class="chart-box" style="margin-top:24px;">
+    <div class="card-top" style="margin-bottom:16px;"><span class="card-tag">Parking History</span></div>
+    <div class="canvas-wrap"><canvas id="parkingChart"></canvas></div>
+  </div>
+</section>
+
+<section id="fire" class="section">
+  <div class="section-title">
+    <div>
+      <h2>Fire Monitoring Dashboard</h2>
+      <div class="small-text">ESP32 + DHT11 + MQ2 + ThingSpeak</div>
+    </div>
+    <span class="badge">Fire Channel: 3406790</span>
+  </div>
+  <div class="status-banner" id="fire-status-banner">
+    <div class="status-indicator"><span id="fire-status-icon">⏳</span> <span id="fire-status-text">Loading sensor data...</span></div>
+    <div class="small-text">Refresh every 15s</div>
+  </div>
+  <div class="cards">
+    <div class="card">
+      <div class="card-top"><span class="card-tag">Temperature</span><span class="card-value red" id="fire-temp">--</span></div>
+      <div class="card-label">°C</div>
+    </div>
+    <div class="card">
+      <div class="card-top"><span class="card-tag">Humidity</span><span class="card-value blue" id="fire-hum">--</span></div>
+      <div class="card-label">%</div>
+    </div>
+    <div class="card">
+      <div class="card-top"><span class="card-tag">Gas Level</span><span class="card-value orange" id="fire-gas">--</span></div>
+      <div class="card-label">MQ2 reading</div>
+    </div>
+    <div class="card">
+      <div class="card-top"><span class="card-tag">Alarm</span><span class="card-value green" id="fire-alarm">NORMAL</span></div>
+      <div class="card-label">Status</div>
+    </div>
+  </div>
+  <div class="chart-box" style="margin-top:24px;">
+    <div class="card-top" style="margin-bottom:16px;"><span class="card-tag">Recent Fire Data</span></div>
+    <div class="canvas-wrap"><canvas id="fireChart"></canvas></div>
+  </div>
+</section>
+
+</div>
+<script>
+const FIRE_API = 'https://api.thingspeak.com/channels/3406790/feeds/last.json?api_key=HHAC4CL0O30YJ6OS';
+const PARKING_API = 'https://api.thingspeak.com/channels/3401304/feeds/last.json?api_key=GH8IFUS99I5A04C3';
+const PARKING_HISTORY_API = 'https://api.thingspeak.com/channels/3401304/feeds.json?api_key=GH8IFUS99I5A04C3&results=20';
+const REFRESH_MS = 15000;
+
+const fireTemp = [];
+const fireGas = [];
+const fireLabels = [];
+let fireChart, parkingChart;
+
+function setBanner(bannerId, iconId, textId, status, message) {
+  const banner = document.getElementById(bannerId);
+  const icon = document.getElementById(iconId);
+  const text = document.getElementById(textId);
+  banner.style.borderColor = status === 'online' ? 'rgba(16,217,138,0.25)' : 'rgba(239,68,68,0.25)';
+  icon.textContent = status === 'online' ? '✅' : '⚠️';
+  text.textContent = message;
+}
+
+function updateFireDisplay(data) {
+  const temp = data.field1 || '--';
+  const hum = data.field2 || '--';
+  const gas = data.field3 || '--';
+  const alarm = data.field4 === '1';
+
+  document.getElementById('fire-temp').textContent = temp === '--' ? temp : `${temp}°`;
+  document.getElementById('fire-hum').textContent = hum === '--' ? hum : `${hum}%`;
+  document.getElementById('fire-gas').textContent = gas;
+  document.getElementById('fire-alarm').textContent = alarm ? 'FIRE' : 'NORMAL';
+  document.getElementById('fire-alarm').className = `card-value ${alarm ? 'red' : 'green'}`;
+
+  const banner = document.getElementById('fire-status-banner');
+  banner.style.background = alarm ? 'rgba(239,68,68,0.1)' : 'rgba(16,217,138,0.08)';
+  banner.style.border = alarm ? '1px solid rgba(239,68,68,0.3)' : '1px solid rgba(16,217,138,0.2)';
+  setBanner('fire-status-banner', 'fire-status-icon', 'fire-status-text', 'online', alarm ? '🚨 FIRE / GAS DETECTED' : '✅ System normal');
+}
+
+function updateParkingDisplay(occupied) {
+  const total = 4;
+  const used = Math.max(0, Math.min(total, occupied));
+  const avail = total - used;
+  const percent = Math.round((used / total) * 100);
+
+  document.getElementById('parking-occupied').textContent = used;
+  document.getElementById('parking-available').textContent = avail;
+  document.getElementById('parking-percent').textContent = `${percent}%`;
+  document.getElementById('parking-total').textContent = total;
+
+  setBanner('parking-status-banner', 'parking-status-icon', 'parking-status-text', 'online', used >= total ? 'Parking full' : 'Parking available');
+}
+
+async function fetchFireData() {
+  try {
+    const res = await fetch(FIRE_API);
+    const data = await res.json();
+    updateFireDisplay(data);
+
+    const now = new Date();
+    fireLabels.push(now.toLocaleTimeString('en-US', { hour12: false }));
+    fireTemp.push(Number(data.field1) || 0);
+    fireGas.push(Number(data.field3) || 0);
+
+    if (fireLabels.length > 10) {
+      fireLabels.shift(); fireTemp.shift(); fireGas.shift();
+    }
+    fireChart.data.labels = [...fireLabels];
+    fireChart.data.datasets[0].data = [...fireTemp];
+    fireChart.data.datasets[1].data = [...fireGas];
+    fireChart.update('active');
+  } catch (error) {
+    setBanner('fire-status-banner', 'fire-status-icon', 'fire-status-text', 'offline', 'Unable to load fire data');
+    console.error(error);
+  }
+}
+
+async function fetchParkingData() {
+  try {
+    const res = await fetch(PARKING_API);
+    const data = await res.json();
+    updateParkingDisplay(parseInt(data.field1) || 0);
+  } catch (error) {
+    setBanner('parking-status-banner', 'parking-status-icon', 'parking-status-text', 'offline', 'Unable to load parking data');
+    console.error(error);
+  }
+}
+
+async function fetchParkingHistory() {
+  try {
+    const res = await fetch(PARKING_HISTORY_API);
+    const data = await res.json();
+    const feeds = data.feeds || [];
+    const labels = feeds.map(entry => new Date(entry.created_at).toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' }));
+    const parked = feeds.map(entry => Number(entry.field1) || 0);
+    const available = feeds.map(entry => Math.max(0, 4 - (Number(entry.field1) || 0)));
+    parkingChart.data.labels = labels;
+    parkingChart.data.datasets[0].data = parked;
+    parkingChart.data.datasets[1].data = available;
+    parkingChart.update('active');
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+function createCharts() {
+  const fireCtx = document.getElementById('fireChart').getContext('2d');
+  fireChart = new Chart(fireCtx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        { label: 'Temperature', data: [], borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.08)', fill: true, tension: 0.4, pointRadius: 3 },
+        { label: 'Gas Level', data: [], borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.08)', fill: true, tension: 0.4, pointRadius: 3 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#e8edf8' } } }, scales: { x: { ticks: { color: '#8b9ab8' }, grid: { color: 'rgba(255,255,255,0.04)' } }, y: { ticks: { color: '#8b9ab8' }, grid: { color: 'rgba(255,255,255,0.04)' } } } }
+  });
+
+  const parkingCtx = document.getElementById('parkingChart').getContext('2d');
+  parkingChart = new Chart(parkingCtx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        { label: 'Cars Parked', data: [], borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.08)', fill: true, tension: 0.4, pointRadius: 3 },
+        { label: 'Available Slots', data: [], borderColor: '#10d98a', backgroundColor: 'rgba(16,217,138,0.08)', fill: true, tension: 0.4, pointRadius: 3 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#8b9ab8' } } }, scales: { x: { ticks: { color: '#8b9ab8' }, grid: { color: 'rgba(255,255,255,0.04)' } }, y: { min: 0, max: 4, ticks: { stepSize: 1, color: '#8b9ab8' }, grid: { color: 'rgba(255,255,255,0.04)' } } } }
+  });
+}
+
+window.addEventListener('load', () => {
+  createCharts();
+  fetchFireData();
+  fetchParkingData();
+  fetchParkingHistory();
+  setInterval(fetchFireData, REFRESH_MS);
+  setInterval(fetchParkingData, REFRESH_MS);
+  setInterval(fetchParkingHistory, REFRESH_MS * 2);
+});
+</script>
+</body>
+</html>
